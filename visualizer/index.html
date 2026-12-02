@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garmin Edge 540/840 Workout Block Visualizer</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --muted-foreground: #64748b;
+      --primary: #0f172a;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #09090b;
+        --foreground: #fafafa;
+        --card: #18181b;
+        --border: #27272a;
+        --muted-foreground: #a1a1aa;
+        --primary: #fafafa;
+        --primary-foreground: #09090b;
+        --secondary: #27272a;
+        --secondary-foreground: #fafafa;
+        --error: #f87171;
+      }
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    canvas { image-rendering: auto; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 md:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight">Garmin Edge 540 / 840 — Workout Block Visualizer</h1>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          246 × 322 px monochrome DataField preview · Blue (&lt;) / Green (in) / Red (&gt;) for active Watts, HR, or RPM target · zero duplicated live data
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] tabular-nums" id="statusBadge">
+          Elapsed 0:00 · Step 1
+        </span>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Workbench -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left Column: Device Bezel & Screen Controls -->
+      <div class="lg:col-span-5 flex flex-col items-center gap-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5">
+            <button id="themeDayBtn" class="px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer">Day</button>
+            <button id="themeNightBtn" class="px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer">Night</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="zoom1xBtn" class="px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer">1x (246×322)</button>
+            <button id="zoom135Btn" class="px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer">1.35x</button>
+          </div>
+        </div>
+
+        <!-- Edge 540/840 Bezel -->
+        <div class="relative rounded-[28px] p-3.5 bg-neutral-900 border-2 border-neutral-700 shadow-xl select-none">
+          <div class="text-[10px] font-semibold tracking-widest uppercase text-neutral-400 text-center mb-2">
+            EDGE 540 / 840 · 246×322
+          </div>
+          <div class="rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
+            <canvas id="edgeCanvas" width="246" height="322" class="block cursor-pointer" title="Tap upper/lower half of bottom list to scroll completed rows"></canvas>
+          </div>
+          <div class="mt-2.5 flex items-center justify-between text-[10px] text-neutral-400 px-1">
+            <span>Tap bottom card to scroll</span>
+            <div class="flex items-center gap-1.5">
+              <button id="scrollUpBtn" class="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 cursor-pointer">▲</button>
+              <button id="scrollDownBtn" class="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 cursor-pointer">▼</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="w-full space-y-2 pt-1 border-t border-[var(--border)]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="playPauseBtn" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+                Play
+              </button>
+              <button id="lapBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">
+                Press Lap / Next
+              </button>
+              <button id="resetBtn" class="px-2.5 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] cursor-pointer">
+                Reset
+              </button>
+            </div>
+            <div class="flex items-center gap-1 text-xs">
+              <span class="text-[var(--muted-foreground)] mr-1">Speed:</span>
+              <button data-speed="1" class="speed-btn px-2 py-1 rounded border border-[var(--border)] cursor-pointer">1x</button>
+              <button data-speed="5" class="speed-btn px-2 py-1 rounded border border-[var(--border)] cursor-pointer">5x</button>
+              <button data-speed="15" class="speed-btn px-2 py-1 rounded border border-[var(--border)] cursor-pointer">15x</button>
+              <button data-speed="30" class="speed-btn px-2 py-1 rounded border border-[var(--border)] cursor-pointer">30x</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Rider Simulation, Quick Jumps & Workout Editor -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- Quick Jump Timeline -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">Instant Timeline Jump & Step Scrubbing</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Replays prior steps deterministically to populate completed rows</span>
+          </div>
+          <div id="quickJumps" class="flex flex-wrap gap-1.5"></div>
+          <div id="timelineStrip" class="flex flex-wrap gap-1 pt-1 border-t border-[var(--border)] max-h-28 overflow-y-auto"></div>
+        </div>
+
+        <!-- Rider Simulation Controls -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-sm font-semibold">Rider Telemetry Simulator</h2>
+            <div class="flex items-center gap-3 text-xs">
+              <label class="flex items-center gap-1.5">
+                <span class="text-[var(--muted-foreground)]">FTP (W):</span>
+                <input id="ftpInput" type="number" min="100" max="550" value="270" class="w-16 px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums text-xs" />
+              </label>
+              <div class="flex items-center gap-1">
+                <button id="modeAutoBtn" class="px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer">Auto-Target</button>
+                <button id="modeManualBtn" class="px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer">Manual</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto-Target Bias Pills -->
+          <div id="autoControls" class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+            <span class="text-[var(--muted-foreground)]">Target compliance bias (Blue &lt; · Green in · Red &gt; on Watts/HR/RPM):</span>
+            <div class="flex items-center gap-1.5">
+              <button data-bias="low" class="bias-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">Low (Blue)</button>
+              <button data-bias="in" class="bias-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">In Target (Green)</button>
+              <button data-bias="high" class="bias-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">High (Red)</button>
+            </div>
+          </div>
+
+          <!-- Manual Sliders -->
+          <div id="manualControls" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+            <label class="space-y-1">
+              <div class="flex justify-between">
+                <span class="text-[var(--muted-foreground)]">Live Power</span>
+                <span id="manualPowerVal" class="font-semibold tabular-nums">280 W</span>
+              </div>
+              <input id="manualPower" type="range" min="80" max="500" value="280" class="w-full accent-[var(--primary)]" />
+            </label>
+            <label class="space-y-1">
+              <div class="flex justify-between">
+                <span class="text-[var(--muted-foreground)]">Live HR</span>
+                <span id="manualHrVal" class="font-semibold tabular-nums">158 bpm</span>
+              </div>
+              <input id="manualHr" type="range" min="90" max="200" value="158" class="w-full accent-[var(--primary)]" />
+            </label>
+            <label class="space-y-1">
+              <div class="flex justify-between">
+                <span class="text-[var(--muted-foreground)]">Live Cadence</span>
+                <span id="manualRpmVal" class="font-semibold tabular-nums">95 rpm</span>
+              </div>
+              <input id="manualRpm" type="range" min="50" max="130" value="95" class="w-full accent-[var(--primary)]" />
+            </label>
+          </div>
+
+          <!-- HR Zones Config -->
+          <div class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-[var(--muted-foreground)]">Garmin Cycling HR Zones (Z1–Z5 max bpm):</span>
+            <input id="hrZonesInput" type="text" value="100,132,150,165,178,195" class="w-48 px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] tabular-nums text-xs" />
+          </div>
+        </div>
+
+        <!-- Intervals.icu Workout Editor -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">Intervals.icu Workout Input</h2>
+            <div class="flex items-center gap-2">
+              <select id="presetSelect" class="px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs cursor-pointer">
+                <option value="preset3030">Preset 1: 3x (10x 30/30) VO2max</option>
+                <option value="presetOverUnder">Preset 2: 4x Over-Under (1m 108% / 4m 90%)</option>
+                <option value="presetSingle">Preset 3: Single Blocks (10m + 20m Threshold)</option>
+                <option value="presetHardStart">Preset 4: Hard-Start VO2 + Ramp (3-Step Repeat)</option>
+              </select>
+              <button id="applyWorkoutBtn" class="px-3 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">
+                Apply Workout
+              </button>
+            </div>
+          </div>
+          <textarea id="workoutInput" rows="10" spellcheck="false" class="w-full p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono text-xs leading-relaxed focus:outline-none"></textarea>
+          <div id="parseError" class="hidden text-xs text-[var(--error)]"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script id="engine-script">
+  (function (root) {
+    'use strict';
+
+    const PRESETS = {
+      preset3030: [
+        '- Press Lap 35m 55-60%',
+        '',
+        '10x',
+        '- 30s 120-130% 105-115rpm',
+        '- 30s 50-60%',
+        '',
+        '- 5m 50%',
+        '',
+        '10x',
+        '- 30s 120-130% 105-115rpm',
+        '- 30s 50-60%',
+        '',
+        '- 5m Z1',
+        '',
+        '10x',
+        '- 30s 120-130% 105-115rpm',
+        '- 30s 50-60%',
+        '',
+        '- Press Lap 55m Z1-Z2'
+      ].join('\n'),
+      presetOverUnder: [
+        '- Press Lap 20m 55-65%',
+        '',
+        '4x',
+        '- 1m 108%',
+        '- 4m 90%',
+        '',
+        '- 5m 50%',
+        '',
+        '4x',
+        '- 1m 108%',
+        '- 4m 90%',
+        '',
+        '- Press Lap 15m Z1-Z2'
+      ].join('\n'),
+      presetSingle: [
+        '- Press Lap 20m 55-65%',
+        '- 10m 95-100% 90-95rpm',
+        '- 5m 50%',
+        '- 20m 90-95% 90-95rpm',
+        '- Press Lap 15m Z1-Z2'
+      ].join('\n'),
+      presetHardStart: [
+        '- 15m Ramp 50-75% 85-95rpm',
+        '',
+        '4x',
+        '- Fast start 45s 130% 105-115rpm',
+        '- Settle 3m15s 98-102% 90-95rpm',
+        '- 3m 50%',
+        '',
+        '- 10m Z2 HR'
+      ].join('\n')
+    };
+
+    const ZONE_PCTS = {
+      Z1: [40, 55],
+      Z2: [56, 75],
+      Z3: [76, 90],
+      SS: [88, 94],
+      Z4: [91, 105],
+      Z5: [106, 120],
+      Z6: [121, 150]
+    };
+
+    const HR_ZONE_PCTS = {
+      Z1: [50, 60],
+      Z2: [61, 72],
+      Z3: [73, 82],
+      Z4: [83, 91],
+      Z5: [92, 100],
+      Z6: [96, 100]
+    };
+
+    function parseDurationSec(token) {
+      if (!token) return null;
+      const t = token.trim().toLowerCase();
+      // 1h30m or 1h30 or 1h
+      let m = t.match(/^(\d+)h(?:(\d+)m?)?$/);
+      if (m) {
+        return parseInt(m[1], 10) * 3600 + (m[2] ? parseInt(m[2], 10) * 60 : 0);
+      }
+      // 1m30 or 1m30s
+      m = t.match(/^(\d+)m(\d+)s?$/);
+      if (m) {
+        return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+      }
+      // 30s / 35m
+      m = t.match(/^(\d+)(s|m)$/);
+      if (m) {
+        const val = parseInt(m[1], 10);
+        return m[2] === 'h' ? val * 3600 : m[2] === 'm' ? val * 60 : val;
+      }
+      return null;
+    }
+
+    function formatClock(totalSeconds) {
+      const s = Math.max(0, Math.round(totalSeconds));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      const pad = (n) => (n < 10 ? '0' + n : '' + n);
+      if (h > 0) return h + ':' + pad(m) + ':' + pad(sec);
+      return m + ':' + pad(sec);
+    }
+
+    function formatShortDur(sec) {
+      if (sec < 60) return sec + 's';
+      if (sec % 60 === 0) return (sec / 60) + 'm';
+      return Math.floor(sec / 60) + 'm' + (sec % 60) + 's';
+    }
+
+    function parseStepLine(rawLine, ftp) {
+      let line = rawLine.trim();
+      if (line.startsWith('-')) line = line.slice(1).trim();
+      let isOpen = false;
+      if (/^press\s*lap\b/i.test(line)) {
+        isOpen = true;
+        line = line.replace(/^press\s*lap\b/i, '').trim();
+      }
+
+      const tokens = line.split(/\s+/).filter(Boolean);
+      let durationSec = 0;
+      let durationIdx = -1;
+      for (let i = 0; i < tokens.length; i++) {
+        const d = parseDurationSec(tokens[i]);
+        if (d !== null) {
+          durationSec = d;
+          durationIdx = i;
+          break;
+        }
+      }
+      if (durationSec <= 0) {
+        durationSec = 300;
+      }
+
+      const rawNoteParts = durationIdx > 0 ? tokens.slice(0, durationIdx) : [];
+      let isRamp = rawNoteParts.some((t) => t.toLowerCase() === 'ramp');
+      const noteParts = rawNoteParts.filter((t) => t.toLowerCase() !== 'ramp');
+      const restTokens = durationIdx >= 0 ? tokens.slice(durationIdx + 1) : tokens;
+
+      let targetLow = null;
+      let targetHigh = null;
+      let isSinglePointTarget = false;
+      let cadenceCue = null;
+      let cadLow = null;
+      let cadHigh = null;
+      let isSinglePointCad = false;
+      let hrLow = null;
+      let hrHigh = null;
+      let hrMode = null;
+      let hrRawLow = null;
+      let hrRawHigh = null;
+      let hrZoneStart = null;
+      let hrZoneEnd = null;
+      let isSinglePointHr = false;
+      let hrTargetText = null;
+      let isFreeride = false;
+
+      for (let i = 0; i < restTokens.length; i++) {
+        const tok = restTokens[i];
+        const lower = tok.toLowerCase();
+        const nextLower = (restTokens[i + 1] || '').toLowerCase();
+
+        if (lower === 'ramp') {
+          isRamp = true;
+          continue;
+        }
+        if (lower === 'freeride' || lower === 'free') {
+          isFreeride = true;
+          continue;
+        }
+
+        // Cadence e.g. 105-115rpm or 90rpm (also handles "90 rpm")
+        const cadMatch = lower.match(/^(\d+)(?:-(\d+))?rpm$/);
+        if (cadMatch) {
+          const c1 = parseInt(cadMatch[1], 10);
+          const c2 = cadMatch[2] ? parseInt(cadMatch[2], 10) : c1;
+          cadLow = c1;
+          cadHigh = c2;
+          isSinglePointCad = !cadMatch[2] || (c2 - c1 < 3);
+          cadenceCue = cadMatch[2] ? `${c1}-${c2}rpm` : `${c1}rpm`;
+          continue;
+        }
+        if (lower === 'rpm' && i > 0 && /^\d+(?:-\d+)?$/.test(restTokens[i - 1])) {
+          const mCad = restTokens[i - 1].match(/^(\d+)(?:-(\d+))?$/);
+          const c1 = parseInt(mCad[1], 10);
+          const c2 = mCad[2] ? parseInt(mCad[2], 10) : c1;
+          cadLow = c1;
+          cadHigh = c2;
+          isSinglePointCad = !mCad[2] || (c2 - c1 < 3);
+          cadenceCue = `${restTokens[i - 1]}rpm`;
+          continue;
+        }
+
+        // Explicit BPM HR target: 135-150bpm, 145bpm, or "135-150 bpm"
+        const bpmMatch = lower.match(/^(\d+)(?:-(\d+))?bpm$/);
+        if (bpmMatch || (nextLower === 'bpm' && /^(\d+)(?:-(\d+))?$/.test(lower))) {
+          const m = bpmMatch || lower.match(/^(\d+)(?:-(\d+))?$/);
+          const b1 = parseInt(m[1], 10);
+          const b2 = m[2] ? parseInt(m[2], 10) : b1;
+          hrMode = 'BPM';
+          hrRawLow = b1;
+          hrRawHigh = b2;
+          isSinglePointHr = !m[2] || (b2 - b1 < 3);
+          hrTargetText = m[2] ? `${b1}–${b2}bpm` : `${b1}bpm`;
+          if (!bpmMatch) i++;
+          continue;
+        }
+
+        // Percent range or single: 120-130% or 108% (check if HR/LTHR target)
+        const pctMatch = lower.match(/^(\d+)(?:-(\d+))?%$/);
+        if (pctMatch) {
+          const p1 = parseInt(pctMatch[1], 10);
+          const p2 = pctMatch[2] ? parseInt(pctMatch[2], 10) : p1;
+          if (nextLower === 'hr' || nextLower === 'lthr') {
+            hrMode = nextLower === 'lthr' ? 'PCT_LTHR' : 'PCT_MAX';
+            hrRawLow = p1;
+            hrRawHigh = p2;
+            hrLow = p1;
+            hrHigh = p2;
+            isSinglePointHr = !pctMatch[2] || (p2 - p1 < 2);
+            hrTargetText = `HR ${tok} ${restTokens[i + 1].toUpperCase()}`;
+            i++;
+            continue;
+          }
+          targetLow = Math.round((p1 / 100) * ftp);
+          targetHigh = Math.round((p2 / 100) * ftp);
+          isSinglePointTarget = !pctMatch[2];
+          continue;
+        }
+
+        // Explicit Watts: 291w or 200-240w
+        const wMatch = lower.match(/^(\d+)(?:-(\d+))?w$/);
+        if (wMatch) {
+          const w1 = parseInt(wMatch[1], 10);
+          const w2 = wMatch[2] ? parseInt(wMatch[2], 10) : w1;
+          targetLow = w1;
+          targetHigh = w2;
+          isSinglePointTarget = !wMatch[2];
+          continue;
+        }
+
+        // Zone or Zone range: Z1, Z1-Z2, SS (check if followed by HR/LTHR)
+        const zRange = tok.toUpperCase().match(/^(Z[1-6]|SS)(?:-(Z[1-6]|SS))?$/);
+        if (zRange) {
+          if (nextLower === 'hr' || nextLower === 'lthr') {
+            const hz1 = HR_ZONE_PCTS[zRange[1]] || [60, 75];
+            const hz2 = zRange[2] ? (HR_ZONE_PCTS[zRange[2]] || hz1) : hz1;
+            hrMode = 'ZONE';
+            hrZoneStart = zRange[1];
+            hrZoneEnd = zRange[2] || zRange[1];
+            hrLow = hz1[0];
+            hrHigh = hz2[1];
+            hrTargetText = `${tok.toUpperCase()} ${restTokens[i + 1].toUpperCase()}`;
+            i++;
+            continue;
+          }
+          const z1 = ZONE_PCTS[zRange[1]];
+          const z2 = zRange[2] ? ZONE_PCTS[zRange[2]] : z1;
+          targetLow = Math.round((z1[0] / 100) * ftp);
+          targetHigh = Math.round((z2[1] / 100) * ftp);
+          isSinglePointTarget = false;
+          continue;
+        }
+      }
+
+      // If single point target (or band < 4W), mark exact tolerance rule (unless ramp)
+      const hasNarrowBand = !isRamp && targetLow !== null && targetHigh !== null && (targetHigh - targetLow) < 4;
+      if (hasNarrowBand) isSinglePointTarget = true;
+
+      return {
+        durationType: isOpen ? 'OPEN' : 'TIME',
+        durationSec,
+        targetLow,
+        targetHigh,
+        isSinglePointTarget,
+        isRamp,
+        hrLow,
+        hrHigh,
+        hrMode,
+        hrRawLow,
+        hrRawHigh,
+        hrZoneStart,
+        hrZoneEnd,
+        isSinglePointHr,
+        hrTargetText,
+        isFreeride,
+        cadenceCue,
+        cadLow,
+        cadHigh,
+        isSinglePointCad,
+        note: noteParts.join(' '),
+        raw: rawLine.trim()
+      };
+    }
+
+    function parseIntervalsWorkout(text, ftp = 270) {
+      const lines = text.split(/\r?\n/);
+      const blocks = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i].trim();
+        if (!line) {
+          i++;
+          continue;
+        }
+
+        const repMatch = line.match(/^(\d+)x$/i);
+        if (repMatch) {
+          const repeatCount = parseInt(repMatch[1], 10);
+          const subSteps = [];
+          i++;
+          while (i < lines.length) {
+            const subLine = lines[i].trim();
+            if (!subLine) {
+              i++;
+              break;
+            }
+            if (/^\d+x$/i.test(subLine)) break;
+            if (subSteps.length >= 2 && /^-\s*press\s*lap\b/i.test(subLine)) break;
+            if (subLine.startsWith('-')) {
+              subSteps.push(parseStepLine(subLine, ftp));
+              i++;
+            } else {
+              break;
+            }
+          }
+          if (subSteps.length > 0) {
+            blocks.push({
+              kind: 'REPEAT',
+              repeatCount,
+              subSteps
+            });
+          }
+          continue;
+        }
+
+        if (line.startsWith('-')) {
+          blocks.push({
+            kind: 'SINGLE',
+            step: parseStepLine(line, ftp)
+          });
+        }
+        i++;
+      }
+
+      function getRelativeIntensity(step) {
+        if (step.targetLow != null && step.targetHigh != null) {
+          return ((step.targetLow + step.targetHigh) / 2) / ftp;
+        }
+        if (step.hrLow != null && step.hrHigh != null) {
+          return ((step.hrLow + step.hrHigh) / 2) / 100;
+        }
+        return /\b(rest|recover|recovery|easy|off)\b/i.test(step.note || '') ? 0.45 : 0.60;
+      }
+
+      // Label roles (WARMUP, COOLDOWN, REST, WORK, REPEAT) without synthetic ON/OFF guessing
+      blocks.forEach((blk, idx) => {
+        blk.blockIndex = idx;
+        if (blk.kind === 'SINGLE') {
+          const midPct = getRelativeIntensity(blk.step);
+          if (idx === 0 && (blk.step.durationType === 'OPEN' || midPct <= 0.72 || blk.step.isRamp)) {
+            blk.role = 'WARMUP';
+          } else if (idx === blocks.length - 1 && (blk.step.durationType === 'OPEN' || midPct <= 0.75)) {
+            blk.role = 'COOLDOWN';
+          } else if (midPct <= 0.65) {
+            blk.role = 'REST';
+          } else {
+            blk.role = 'WORK';
+          }
+        }
+      });
+
+      // Expand into flat execution steps matching Garmin's live stream
+      const timeline = [];
+      blocks.forEach((blk, bIdx) => {
+        if (blk.kind === 'SINGLE') {
+          timeline.push({
+            blockIndex: bIdx,
+            kind: 'SINGLE',
+            role: blk.role,
+            step: blk.step,
+            repeatTotal: 1,
+            repIndex: 1,
+            subIndex: 0,
+            subCount: 1,
+            subLabel: blk.role
+          });
+        } else {
+          for (let rep = 1; rep <= blk.repeatCount; rep++) {
+            for (let s = 0; s < blk.subSteps.length; s++) {
+              timeline.push({
+                blockIndex: bIdx,
+                kind: 'REPEAT',
+                role: 'REPEAT',
+                step: blk.subSteps[s],
+                repeatTotal: blk.repeatCount,
+                repIndex: rep,
+                subIndex: s,
+                subCount: blk.subSteps.length,
+                subLabel: `STEP ${s + 1}`,
+                activeStep: blk.subSteps[0],
+                restStep: blk.subSteps[1] || null
+              });
+            }
+          }
+        }
+      });
+
+      return { blocks, timeline };
+    }
+
+    function summarizeBlock(blk) {
+      if (!blk) return 'End';
+      if (blk.kind === 'SINGLE') {
+        const dur = formatShortDur(blk.step.durationSec);
+        if (blk.role === 'WARMUP') return `Warm ${dur}`;
+        if (blk.role === 'COOLDOWN') return `Cool ${dur}`;
+        if (blk.role === 'REST') return `Rest ${dur}`;
+        const w = blk.step.targetLow != null ? `${blk.step.targetLow}W` : '';
+        return `${dur}${w ? ' ' + w : ''}`;
+      }
+      if (blk.subSteps.length === 2) {
+        return `${blk.repeatCount}x ${formatShortDur(blk.subSteps[0].durationSec)}/${formatShortDur(blk.subSteps[1].durationSec)}`;
+      }
+      return `${blk.repeatCount}x Set`;
+    }
+
+    function getTargetBounds(step, stepElapsed = 0) {
+      if (!step || step.targetLow == null || step.targetHigh == null) return null;
+      if (step.isRamp) {
+        const p = Math.max(0, Math.min(1, stepElapsed / Math.max(1, step.durationSec)));
+        const cumMid = step.targetLow + 0.5 * (step.targetHigh - step.targetLow) * p;
+        const instantTarget = Math.round(step.targetLow + (step.targetHigh - step.targetLow) * p);
+        return {
+          low: Math.round(cumMid * 0.96),
+          high: Math.round(cumMid * 1.04),
+          exactMid: null,
+          isBuffered: false,
+          isRamp: true,
+          rampLow: step.targetLow,
+          rampHigh: step.targetHigh,
+          instantTarget
+        };
+      }
+      if (step.isSinglePointTarget) {
+        const mid = (step.targetLow + step.targetHigh) / 2;
+        return {
+          low: Math.round(mid * 0.97),
+          high: Math.round(mid * 1.03),
+          exactMid: Math.round(mid),
+          isBuffered: true,
+          isRamp: false
+        };
+      }
+      return {
+        low: step.targetLow,
+        high: step.targetHigh,
+        exactMid: null,
+        isBuffered: false,
+        isRamp: false
+      };
+    }
+
+    function getHrZone(hr, zones) {
+      if (!hr || !zones || zones.length < 6) return 1;
+      if (hr <= zones[1]) return 1;
+      if (hr <= zones[2]) return 2;
+      if (hr <= zones[3]) return 3;
+      if (hr <= zones[4]) return 4;
+      return 5;
+    }
+
+    const DEFAULT_HR_ZONES = [100, 132, 150, 165, 178, 195];
+
+    function getHrTargetBounds(step, hrZones = DEFAULT_HR_ZONES) {
+      if (!step || !step.hrMode) return null;
+      const zones = (hrZones && hrZones.length >= 6) ? hrZones : DEFAULT_HR_ZONES;
+
+      if (step.hrMode === 'BPM') {
+        let low = step.hrRawLow;
+        let high = step.hrRawHigh;
+        if (step.isSinglePointHr) {
+          const mid = (low + high) / 2;
+          low = Math.round(mid - 3);
+          high = Math.round(mid + 3);
+        }
+        return { low, high };
+      }
+
+      if (step.hrMode === 'PCT_MAX') {
+        const maxHr = zones[5] || 195;
+        let low = Math.round((maxHr * step.hrRawLow) / 100);
+        let high = Math.round((maxHr * step.hrRawHigh) / 100);
+        if (step.isSinglePointHr) {
+          const mid = (low + high) / 2;
+          low = Math.round(mid - 3);
+          high = Math.round(mid + 3);
+        }
+        return { low, high };
+      }
+
+      if (step.hrMode === 'PCT_LTHR') {
+        const lthr = zones[4] || 178;
+        let low = Math.round((lthr * step.hrRawLow) / 100);
+        let high = Math.round((lthr * step.hrRawHigh) / 100);
+        if (step.isSinglePointHr) {
+          const mid = (low + high) / 2;
+          low = Math.round(mid - 3);
+          high = Math.round(mid + 3);
+        }
+        return { low, high };
+      }
+
+      if (step.hrMode === 'ZONE') {
+        const zoneMap = {
+          Z1: [zones[0], zones[1]],
+          Z2: [zones[1] + 1, zones[2]],
+          Z3: [zones[2] + 1, zones[3]],
+          Z4: [zones[3] + 1, zones[4]],
+          Z5: [zones[4] + 1, zones[5]],
+          Z6: [zones[4] + 1, zones[5]]
+        };
+        const zStart = zoneMap[step.hrZoneStart] || zoneMap.Z2;
+        const zEnd = zoneMap[step.hrZoneEnd] || zStart;
+        return { low: zStart[0], high: zEnd[1] };
+      }
+
+      return null;
+    }
+
+    function getCadenceTargetBounds(step) {
+      if (!step || step.cadLow == null || step.cadHigh == null) return null;
+      if (step.isSinglePointCad) {
+        const mid = (step.cadLow + step.cadHigh) / 2;
+        return {
+          low: Math.round(mid - 3),
+          high: Math.round(mid + 3)
+        };
+      }
+      return {
+        low: step.cadLow,
+        high: step.cadHigh
+      };
+    }
+
+    // Mirrors Garmin Connect IQ DataField API surface:
+    // getCurrentWorkoutStep(), getNextWorkoutStep(), onWorkoutStepComplete(), 1 Hz compute()
+    class GarminWorkoutAdapter {
+      constructor(parsedWorkout) {
+        this.blocks = parsedWorkout.blocks;
+        this.timeline = parsedWorkout.timeline;
+        this.cursor = 0;
+        this.stepElapsed = 0;
+        this.finished = this.timeline.length === 0;
+      }
+
+      getCurrentWorkoutStep() {
+        if (this.finished || this.cursor >= this.timeline.length) return null;
+        return this.timeline[this.cursor];
+      }
+
+      getNextWorkoutStep() {
+        if (this.finished || this.cursor + 1 >= this.timeline.length) return null;
+        return this.timeline[this.cursor + 1];
+      }
+
+      getNextBlockAfterCurrent() {
+        const cur = this.getCurrentWorkoutStep();
+        if (!cur) return null;
+        const nextBlk = this.blocks[cur.blockIndex + 1];
+        return nextBlk || null;
+      }
+
+      advanceStep() {
+        if (this.finished) return false;
+        this.cursor++;
+        this.stepElapsed = 0;
+        if (this.cursor >= this.timeline.length) {
+          this.finished = true;
+          return false;
+        }
+        return true;
+      }
+    }
+
+    class BlockTrackerStateMachine {
+      constructor(adapter, hrZones = DEFAULT_HR_ZONES) {
+        this.adapter = adapter;
+        this.hrZones = hrZones;
+        this.totalElapsed = 0;
+
+        // Live active sub-step accumulators (Top 3 cards)
+        this.stepSec = 0;
+        this.stepW = 0;
+        this.stepHR = 0;
+        this.stepRPM = 0;
+
+        // Completed full repetition cycles in current repeat block
+        this.completedCycles = 0;
+
+        // Whole-block accumulators (Session Blocks log)
+        this.blockSec = 0;
+        this.blockW = 0;
+        this.blockHR = 0;
+        this.blockRPM = 0;
+
+        this.activeRepeatRows = [];     // Every completed sub-step row (1a, 1b, ...) in current repeat block
+        this.lastCompletedRepeat = null; // { total, rows } kept visible during immediate recovery
+        this.sessionRows = [];          // Completed session blocks
+        this.scrollOffset = 0;
+        this.manualScrollPinned = false;
+      }
+
+      resetSubStep() {
+        this.stepSec = 0;
+        this.stepW = 0;
+        this.stepHR = 0;
+        this.stepRPM = 0;
+      }
+
+      resetBlock() {
+        this.blockSec = 0;
+        this.blockW = 0;
+        this.blockHR = 0;
+        this.blockRPM = 0;
+      }
+
+      compute(power, hr, cadence) {
+        const cur = this.adapter.getCurrentWorkoutStep();
+        if (!cur) return;
+
+        this.totalElapsed += 1;
+        this.adapter.stepElapsed += 1;
+
+        this.stepSec += 1;
+        this.stepW += power;
+        this.stepHR += hr;
+        this.stepRPM += cadence;
+
+        this.blockSec += 1;
+        this.blockW += power;
+        this.blockHR += hr;
+        this.blockRPM += cadence;
+
+        // Auto-complete timed step when countdown reaches 0
+        if (cur.step.durationType === 'TIME' && this.adapter.stepElapsed >= cur.step.durationSec) {
+          this.onWorkoutStepComplete();
+        }
+      }
+
+      onWorkoutStepComplete() {
+        const completed = this.adapter.getCurrentWorkoutStep();
+        if (!completed) return;
+
+        // 1. In REPEAT block: log every completed effort sequentially (1, 2, 3, ...)
+        if (completed.kind === 'REPEAT') {
+          const secs = Math.max(1, this.stepSec);
+          const avgW = Math.round(this.stepW / secs);
+          const avgHR = Math.round(this.stepHR / secs);
+          const avgRPM = Math.round(this.stepRPM / secs);
+          const rowNum = this.activeRepeatRows.length + 1;
+
+          this.activeRepeatRows.push({
+            index: rowNum,
+            displayIndex: String(rowNum),
+            avgW,
+            avgHR,
+            avgRPM
+          });
+
+          if (completed.subIndex === completed.subCount - 1) {
+            this.completedCycles = completed.repIndex;
+          }
+          this.autoScrollToLatest();
+        }
+
+        // Move adapter cursor to next step
+        const hasNext = this.adapter.advanceStep();
+        const next = this.adapter.getCurrentWorkoutStep();
+
+        const blockChanged = !next || next.blockIndex !== completed.blockIndex;
+        if (blockChanged) {
+          // Record completed block in Session Blocks
+          const bSecs = Math.max(1, this.blockSec);
+          const nextIdx = this.sessionRows.length + 1;
+          this.sessionRows.push({
+            index: nextIdx,
+            displayIndex: String(nextIdx),
+            avgW: Math.round(this.blockW / bSecs),
+            avgHR: Math.round(this.blockHR / bSecs),
+            avgRPM: Math.round(this.blockRPM / bSecs),
+            label: completed.kind === 'REPEAT' ? `Set ${completed.repeatTotal}x` : completed.role
+          });
+
+          if (completed.kind === 'REPEAT') {
+            this.lastCompletedRepeat = {
+              total: completed.repeatTotal,
+              rows: this.activeRepeatRows.map((r) => ({ ...r }))
+            };
+          } else {
+            this.lastCompletedRepeat = null;
+          }
+
+          this.activeRepeatRows = [];
+          this.completedCycles = 0;
+          this.resetBlock();
+          this.manualScrollPinned = false;
+          this.autoScrollToLatest();
+        }
+
+        this.resetSubStep();
+        return hasNext;
+      }
+
+      getDisplayContext() {
+        const cur = this.adapter.getCurrentWorkoutStep();
+        if (!cur) {
+          return {
+            finished: true,
+            mode: 'SESSION',
+            headerLeft: `Workout Done (${this.sessionRows.length})`,
+            headerRight: '',
+            emptyText: 'No completed blocks',
+            rows: this.sessionRows
+          };
+        }
+
+        const nextBlk = this.adapter.getNextBlockAfterCurrent();
+        const nextText = `Next: ${summarizeBlock(nextBlk)}`;
+
+        if (cur.kind === 'REPEAT') {
+          const done = this.completedCycles;
+          const total = cur.repeatTotal;
+          return {
+            finished: false,
+            mode: 'REPEAT',
+            headerLeft: `${total - done} remaining (${done}/${total})`,
+            headerRight: nextBlk ? nextText : '',
+            emptyText: 'Completes #1 after step',
+            rows: this.activeRepeatRows
+          };
+        }
+
+        // Single step right after a repeat block that is REST -> keep finished repeat block visible
+        if (cur.role === 'REST' && this.lastCompletedRepeat) {
+          const n = this.lastCompletedRepeat.total;
+          return {
+            finished: false,
+            mode: 'POST_REPEAT_REST',
+            headerLeft: `Set done (${n}/${n})`,
+            headerRight: nextText,
+            emptyText: '',
+            rows: this.lastCompletedRepeat.rows
+          };
+        }
+
+        // Warmup / standalone work block / cooldown
+        return {
+          finished: false,
+          mode: 'SESSION',
+          headerLeft: `Blocks (${this.sessionRows.length})`,
+          headerRight: nextText,
+          emptyText: 'No completed blocks yet',
+          rows: this.sessionRows
+        };
+      }
+
+      autoScrollToLatest() {
+        if (this.manualScrollPinned) return;
+        const ctx = this.getDisplayContext();
+        const len = ctx.rows.length;
+        this.scrollOffset = Math.max(0, len - 6);
+      }
+
+      scrollBy(delta) {
+        const ctx = this.getDisplayContext();
+        const maxOff = Math.max(0, ctx.rows.length - 6);
+        this.scrollOffset = Math.max(0, Math.min(maxOff, this.scrollOffset + delta));
+        this.manualScrollPinned = this.scrollOffset < maxOff;
+      }
+
+      getLiveMetrics() {
+        const cur = this.adapter.getCurrentWorkoutStep();
+        const secs = Math.max(1, this.stepSec);
+        const avgW = this.stepSec > 0 ? Math.round(this.stepW / secs) : 0;
+        const avgHR = this.stepSec > 0 ? Math.round(this.stepHR / secs) : 0;
+        const avgRPM = this.stepSec > 0 ? Math.round(this.stepRPM / secs) : 0;
+
+        let timerStr = '0:00';
+        let stepLabel = 'DONE';
+        let targetText = '';
+        let powerTargetStatus = 'NONE';   // NONE | LOW | IN | HIGH
+        let hrTargetStatus = 'NONE';      // NONE | LOW | IN | HIGH
+        let cadenceTargetStatus = 'NONE'; // NONE | LOW | IN | HIGH
+
+        if (cur) {
+          if (cur.step.durationType === 'OPEN') {
+            timerStr = formatClock(this.adapter.stepElapsed);
+          } else {
+            const rem = Math.max(0, cur.step.durationSec - this.adapter.stepElapsed);
+            timerStr = formatClock(rem);
+          }
+
+          if (cur.kind === 'REPEAT') {
+            stepLabel = `REP ${cur.repIndex}/${cur.repeatTotal}`;
+          } else {
+            stepLabel = cur.step.durationType === 'OPEN' ? `${cur.role} · OPEN` : cur.role;
+          }
+
+          const bounds = getTargetBounds(cur.step, this.adapter.stepElapsed);
+          const hrBounds = getHrTargetBounds(cur.step, this.hrZones);
+          const cadBounds = getCadenceTargetBounds(cur.step);
+
+          if (bounds) {
+            let wText;
+            if (bounds.isRamp) {
+              wText = `RAMP ${bounds.rampLow}–${bounds.rampHigh}W`;
+            } else if (bounds.exactMid != null) {
+              wText = `${bounds.exactMid}W (±3%)`;
+            } else {
+              wText = `${bounds.low}–${bounds.high}W`;
+            }
+            targetText = cur.step.cadenceCue ? `${wText} · ${cur.step.cadenceCue}` : wText;
+
+            if (this.stepSec > 0) {
+              if (avgW < bounds.low) powerTargetStatus = 'LOW';
+              else if (avgW > bounds.high) powerTargetStatus = 'HIGH';
+              else powerTargetStatus = 'IN';
+            }
+          } else if (hrBounds) {
+            const hrLabel = `${cur.step.hrTargetText} (${hrBounds.low}–${hrBounds.high})`;
+            targetText = cur.step.cadenceCue ? `${hrLabel} · ${cur.step.cadenceCue}` : hrLabel;
+          } else if (cur.step.hrTargetText) {
+            targetText = cur.step.cadenceCue
+              ? `${cur.step.hrTargetText} · ${cur.step.cadenceCue}`
+              : cur.step.hrTargetText;
+          } else if (cur.step.isFreeride) {
+            targetText = cur.step.cadenceCue ? `FREE · ${cur.step.cadenceCue}` : 'FREE';
+          } else if (cur.step.cadenceCue) {
+            targetText = cur.step.isSinglePointCad ? `${cur.step.cadenceCue} (±3)` : cur.step.cadenceCue;
+          }
+
+          if (hrBounds && this.stepSec > 0) {
+            if (avgHR < hrBounds.low) hrTargetStatus = 'LOW';
+            else if (avgHR > hrBounds.high) hrTargetStatus = 'HIGH';
+            else hrTargetStatus = 'IN';
+          }
+
+          if (cadBounds && this.stepSec > 0) {
+            if (avgRPM < cadBounds.low) cadenceTargetStatus = 'LOW';
+            else if (avgRPM > cadBounds.high) cadenceTargetStatus = 'HIGH';
+            else cadenceTargetStatus = 'IN';
+          }
+        }
+
+        return {
+          timerStr,
+          stepLabel,
+          targetText,
+          avgW,
+          avgHR,
+          avgRPM,
+          powerTargetStatus,
+          hrTargetStatus,
+          cadenceTargetStatus,
+          targetStatus: powerTargetStatus
+        };
+      }
+    }
+
+    function simulateSampleForStep(stepCtx, ftp, biasMode, tickSeed, stepElapsed = 0, hrZones = DEFAULT_HR_ZONES) {
+      const step = stepCtx.step;
+      const bounds = getTargetBounds(step, stepElapsed);
+      const hrBounds = getHrTargetBounds(step, hrZones);
+
+      let midW;
+      if (bounds && bounds.isRamp) {
+        midW = bounds.instantTarget;
+      } else if (bounds) {
+        midW = Math.round((bounds.low + bounds.high) / 2);
+      } else if (step.hrLow != null && step.hrHigh != null) {
+        midW = Math.round(ftp * (((step.hrLow + step.hrHigh) / 2) / 100));
+      } else {
+        midW = Math.round(ftp * 0.58);
+      }
+
+      let w = midW;
+      if (biasMode === 'low') w = Math.max(70, (bounds ? (bounds.isRamp ? bounds.instantTarget : bounds.low) : midW) - 20);
+      else if (biasMode === 'high') w = (bounds ? (bounds.isRamp ? bounds.instantTarget : bounds.high) : midW) + 25;
+      else {
+        w = midW + Math.round(Math.sin(tickSeed * 0.35) * 2);
+      }
+
+      // Physiological HR drift based on intensity & rep index, or direct HR target simulation
+      const pct = w / ftp;
+      let hr;
+      if (hrBounds) {
+        if (biasMode === 'low') hr = Math.max(60, hrBounds.low - 8);
+        else if (biasMode === 'high') hr = Math.min(205, hrBounds.high + 8);
+        else hr = Math.round((hrBounds.low + hrBounds.high) / 2 + Math.sin(tickSeed * 0.2) * 1.5);
+      } else {
+        let baseHR = 118;
+        if (pct >= 1.15) baseHR = 171;
+        else if (pct >= 1.02) baseHR = 166;
+        else if (pct >= 0.88) baseHR = 158;
+        else if (pct >= 0.70) baseHR = 143;
+        else if (pct >= 0.52) baseHR = 128;
+
+        const repDrift = stepCtx.kind === 'REPEAT' ? (stepCtx.repIndex - 1) * 1.4 : 0;
+        hr = Math.round(Math.min(194, baseHR + repDrift + Math.sin(tickSeed * 0.15) * 1.5));
+      }
+
+      const cadBounds = getCadenceTargetBounds(step);
+      let rpm = 88;
+      if (cadBounds) {
+        if (biasMode === 'low') rpm = Math.max(40, cadBounds.low - 8);
+        else if (biasMode === 'high') rpm = Math.min(145, cadBounds.high + 8);
+        else rpm = Math.round((cadBounds.low + cadBounds.high) / 2 + Math.sin(tickSeed * 0.4) * 1);
+      } else if (pct >= 1.05) {
+        rpm = 104;
+      } else if (pct >= 0.85) {
+        rpm = 92;
+      }
+
+      return { power: Math.max(0, Math.round(w)), hr, cadence: rpm };
+    }
+
+    // Export engine for Node verification
+    const EngineAPI = {
+      PRESETS,
+      DEFAULT_HR_ZONES,
+      parseIntervalsWorkout,
+      GarminWorkoutAdapter,
+      BlockTrackerStateMachine,
+      simulateSampleForStep,
+      getTargetBounds,
+      getHrTargetBounds,
+      getCadenceTargetBounds,
+      getHrZone,
+      formatClock
+    };
+    if (typeof module !== 'undefined' && module.exports) {
+      module.exports = EngineAPI;
+    }
+    root.GarminWorkoutEngine = EngineAPI;
+
+    if (typeof document === 'undefined') return;
+
+    // ---------------- UI & Canvas Controller ----------------
+    const canvas = document.getElementById('edgeCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const state = {
+      theme: 'day', // 'day' | 'night'
+      zoom: 1.35,
+      playing: false,
+      speed: 15,
+      ftp: 270,
+      simMode: 'auto', // 'auto' | 'manual'
+      bias: 'in',      // 'low' | 'in' | 'high'
+      hrZones: [100, 132, 150, 165, 178, 195],
+      parsed: null,
+      machine: null,
+      timerHandle: null
+    };
+
+    function parseHrZonesInput() {
+      const raw = document.getElementById('hrZonesInput').value;
+      const nums = raw.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n));
+      if (nums.length >= 6) state.hrZones = nums.slice(0, 6);
+    }
+
+    function loadWorkout(text) {
+      const errEl = document.getElementById('parseError');
+      errEl.classList.add('hidden');
+      const parsed = parseIntervalsWorkout(text, state.ftp);
+      if (!parsed.timeline.length) {
+        errEl.textContent = 'No workout steps found. Check Intervals.icu syntax (lines starting with "- ").';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      state.parsed = parsed;
+      resetSimulation();
+      buildQuickJumps();
+      buildTimelineStrip();
+    }
+
+    function resetSimulation() {
+      stopPlayback();
+      const adapter = new GarminWorkoutAdapter(state.parsed);
+      state.machine = new BlockTrackerStateMachine(adapter, state.hrZones);
+      draw();
+      updateStatusUI();
+    }
+
+    function jumpToStepIndex(targetCursor, extraSecondsIntoStep = 8) {
+      stopPlayback();
+      const adapter = new GarminWorkoutAdapter(state.parsed);
+      const machine = new BlockTrackerStateMachine(adapter, state.hrZones);
+
+      // Replay all steps before targetCursor deterministically using on-target ('in') history
+      let safety = 0;
+      while (!adapter.finished && adapter.cursor < targetCursor && safety < 50000) {
+        const cur = adapter.getCurrentWorkoutStep();
+        if (!cur) break;
+        const sample = simulateSampleForStep(cur, state.ftp, 'in', machine.totalElapsed, adapter.stepElapsed, state.hrZones);
+        machine.compute(sample.power, sample.hr, sample.cadence);
+        if (cur.step.durationType === 'OPEN' && adapter.stepElapsed >= cur.step.durationSec) {
+          machine.onWorkoutStepComplete();
+        }
+        safety++;
+      }
+
+      // Run a few seconds into the target step so live averages look realistic
+      const targetStep = adapter.getCurrentWorkoutStep();
+      if (targetStep) {
+        const runSecs = Math.min(extraSecondsIntoStep, Math.max(1, targetStep.step.durationSec - 2));
+        for (let s = 0; s < runSecs; s++) {
+          const sample = simulateSampleForStep(targetStep, state.ftp, state.bias, machine.totalElapsed, adapter.stepElapsed, state.hrZones);
+          machine.compute(sample.power, sample.hr, sample.cadence);
+        }
+      }
+
+      state.machine = machine;
+      draw();
+      updateStatusUI();
+    }
+
+    function stepTick() {
+      const cur = state.machine.adapter.getCurrentWorkoutStep();
+      if (!cur) {
+        stopPlayback();
+        draw();
+        updateStatusUI();
+        return;
+      }
+      let sample;
+      if (state.simMode === 'manual') {
+        sample = {
+          power: parseInt(document.getElementById('manualPower').value, 10),
+          hr: parseInt(document.getElementById('manualHr').value, 10),
+          cadence: parseInt(document.getElementById('manualRpm').value, 10)
+        };
+      } else {
+        sample = simulateSampleForStep(cur, state.ftp, state.bias, state.machine.totalElapsed, state.machine.adapter.stepElapsed, state.hrZones);
+      }
+      state.machine.compute(sample.power, sample.hr, sample.cadence);
+      draw();
+      updateStatusUI();
+    }
+
+    function startPlayback() {
+      if (state.playing) return;
+      state.playing = true;
+      document.getElementById('playPauseBtn').textContent = 'Pause';
+      const intervalMs = Math.max(20, Math.round(1000 / state.speed));
+      state.timerHandle = setInterval(stepTick, intervalMs);
+    }
+
+    function stopPlayback() {
+      state.playing = false;
+      document.getElementById('playPauseBtn').textContent = 'Play';
+      if (state.timerHandle) {
+        clearInterval(state.timerHandle);
+        state.timerHandle = null;
+      }
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        const active = parseInt(btn.dataset.speed, 10) === spd;
+        btn.className = active
+          ? 'speed-btn px-2 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+          : 'speed-btn px-2 py-1 rounded border border-[var(--border)] cursor-pointer';
+      });
+      if (state.playing) {
+        stopPlayback();
+        startPlayback();
+      }
+    }
+
+    function updateStatusUI() {
+      const cur = state.machine.adapter.getCurrentWorkoutStep();
+      const idx = cur ? `${state.machine.adapter.cursor + 1}/${state.parsed.timeline.length}` : 'Done';
+      document.getElementById('statusBadge').textContent =
+        `Elapsed ${formatClock(state.machine.totalElapsed)} · Step ${idx}`;
+
+      // Highlight active timeline pill
+      document.querySelectorAll('.tl-pill').forEach((el) => {
+        const c = parseInt(el.dataset.cursor, 10);
+        const isActive = cur && c === state.machine.adapter.cursor;
+        el.className = isActive
+          ? 'tl-pill px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+          : 'tl-pill px-2 py-0.5 rounded text-[11px] bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      });
+    }
+
+    function buildQuickJumps() {
+      const container = document.getElementById('quickJumps');
+      container.innerHTML = '';
+      const tl = state.parsed.timeline;
+      const jumps = [{ label: 'Warmup', cursor: 0, sec: 12 }];
+
+      // Find first repeat block
+      const firstRepeatIdx = tl.findIndex((s) => s.kind === 'REPEAT');
+      if (firstRepeatIdx >= 0) {
+        const blk = state.parsed.blocks[tl[firstRepeatIdx].blockIndex];
+        jumps.push({ label: 'Set 1 · Rep 1 (Step 1)', cursor: firstRepeatIdx, sec: 8 });
+
+        if (blk.subSteps.length >= 2) {
+          jumps.push({
+            label: 'Set 1 · Rep 1 (Step 2 · #1 in list)',
+            cursor: firstRepeatIdx + 1,
+            sec: 8
+          });
+        }
+
+        const rep3 = tl.findIndex((s) => s.blockIndex === tl[firstRepeatIdx].blockIndex && s.repIndex === 3 && s.subIndex === 0);
+        if (rep3 >= 0) {
+          jumps.push({ label: 'Set 1 · Rep 3 (4 rows)', cursor: rep3, sec: 8 });
+        }
+        if (blk.repeatCount >= 8) {
+          const rep8 = tl.findIndex((s) => s.blockIndex === tl[firstRepeatIdx].blockIndex && s.repIndex === 8 && s.subIndex === 0);
+          if (rep8 >= 0) jumps.push({ label: 'Set 1 · Rep 8 (scroll)', cursor: rep8, sec: 8 });
+        }
+        const postRest = tl.findIndex((s) => s.blockIndex === tl[firstRepeatIdx].blockIndex + 1);
+        if (postRest >= 0) {
+          jumps.push({ label: 'Post-Set Rest', cursor: postRest, sec: 10 });
+        }
+      }
+      if (tl.length > 1) {
+        jumps.push({ label: 'Cooldown', cursor: tl.length - 1, sec: 10 });
+      }
+
+      jumps.forEach((j) => {
+        const btn = document.createElement('button');
+        btn.className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer';
+        btn.textContent = j.label;
+        btn.addEventListener('click', () => jumpToStepIndex(j.cursor, j.sec));
+        container.appendChild(btn);
+      });
+    }
+
+    function buildTimelineStrip() {
+      const strip = document.getElementById('timelineStrip');
+      strip.innerHTML = '';
+      state.parsed.timeline.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.dataset.cursor = String(idx);
+        btn.className = 'tl-pill px-2 py-0.5 rounded text-[11px] bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer';
+        btn.textContent = item.kind === 'REPEAT'
+          ? `B${item.blockIndex + 1} R${item.repIndex}.${item.subIndex + 1}`
+          : `${item.role} ${formatShortDur(item.step.durationSec)}`;
+        btn.addEventListener('click', () => jumpToStepIndex(idx, 6));
+        strip.appendChild(btn);
+      });
+    }
+
+    // ---------------- Canvas Drawing (246 x 322 Logical Pixels) ----------------
+    function roundRectPath(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    function fitText(c, text, maxWidth, weight, maxSize, minSize, family) {
+      let size = maxSize;
+      while (size >= minSize) {
+        c.font = `${weight} ${size}px ${family}`;
+        if (c.measureText(text).width <= maxWidth) return size;
+        size -= 0.5;
+      }
+      return minSize;
+    }
+
+    function draw() {
+      const W = 246;
+      const H = 322;
+      const dpr = window.devicePixelRatio || 1;
+      const scale = state.zoom;
+      canvas.width = Math.round(W * scale * dpr);
+      canvas.height = Math.round(H * scale * dpr);
+      canvas.style.width = Math.round(W * scale) + 'px';
+      canvas.style.height = Math.round(H * scale) + 'px';
+
+      ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+
+      const isNight = state.theme === 'night';
+      const pal = isNight
+        ? {
+            bg: '#000000',
+            cardBg: '#000000',
+            ink: '#FFFFFF',
+            muted: '#A1A1AA',
+            border: '#3F3F46',
+            hairline: '#27272A',
+            blueFill: '#52A8F2',
+            blueInk: '#000000',
+            greenFill: '#4CC37A',
+            greenInk: '#000000',
+            redFill: '#F25F5C',
+            redInk: '#000000'
+          }
+        : {
+            bg: '#FFFFFF',
+            cardBg: '#FFFFFF',
+            ink: '#000000',
+            muted: '#52525B',
+            border: '#71717A',
+            hairline: '#E4E4E7',
+            blueFill: '#52A8F2',
+            blueInk: '#000000',
+            greenFill: '#4CC37A',
+            greenInk: '#000000',
+            redFill: '#F25F5C',
+            redInk: '#000000'
+          };
+
+      function getStatusStyle(status) {
+        if (status === 'LOW') {
+          return { bg: pal.blueFill, border: pal.border, ink: pal.blueInk, muted: pal.blueInk, glyph: '▼' };
+        }
+        if (status === 'IN') {
+          return { bg: pal.greenFill, border: pal.border, ink: pal.greenInk, muted: pal.greenInk, glyph: '✓' };
+        }
+        if (status === 'HIGH') {
+          return { bg: pal.redFill, border: pal.border, ink: pal.redInk, muted: pal.redInk, glyph: '▲' };
+        }
+        return { bg: pal.cardBg, border: pal.border, ink: pal.ink, muted: pal.muted, glyph: '' };
+      }
+
+      const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+      // Clear background
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const live = state.machine.getLiveMetrics();
+      const disp = state.machine.getDisplayContext();
+
+      // 1. TOP CARD: LAP TIMER (x=5..241, y=5..69, 236x64, r=7)
+      roundRectPath(ctx, 5, 5, 236, 64, 7);
+      ctx.fillStyle = pal.cardBg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = pal.border;
+      ctx.stroke();
+
+      // Micro-bar inside Top Card
+      ctx.fillStyle = pal.muted;
+      ctx.font = `700 9.5px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(live.stepLabel, 13, 11);
+      const leftWidth = ctx.measureText(live.stepLabel).width;
+
+      if (live.targetText) {
+        const maxRightW = Math.max(80, 218 - leftWidth - 8);
+        const tSize = fitText(ctx, live.targetText, maxRightW, '700', 9.5, 6.5, SANS);
+        ctx.font = `700 ${tSize}px ${SANS}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(live.targetText, 233, 11);
+      }
+
+      // Main Timer Digits
+      ctx.fillStyle = pal.ink;
+      const timerSize = fitText(ctx, live.timerStr, 216, '800', 37, 27, SANS);
+      ctx.font = `800 ${timerSize}px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(live.timerStr, 123, 45);
+
+      // 2. MIDDLE ROW: 3 EQUAL 76px CARDS (x=5..81, 85..161, 165..241, y=73..133, 4px gaps)
+      const hasData = state.machine.stepSec > 0;
+
+      // 2a. LEFT CARD: AVG WATTS (x=5..81, center=43)
+      const wStyle = getStatusStyle(live.powerTargetStatus);
+      roundRectPath(ctx, 5, 73, 76, 60, 7);
+      ctx.fillStyle = wStyle.bg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = wStyle.border;
+      ctx.stroke();
+
+      ctx.fillStyle = wStyle.muted;
+      ctx.font = `700 8.5px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('AVG W', 11, 79);
+
+      if (wStyle.glyph) {
+        ctx.fillStyle = wStyle.ink;
+        ctx.font = `800 9.5px ${SANS}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(wStyle.glyph, 75, 79);
+      }
+
+      const wValStr = hasData ? String(live.avgW) : '--';
+      const wValSize = fitText(ctx, wValStr, 66, '800', 27, 20, SANS);
+      ctx.fillStyle = wStyle.ink;
+      ctx.font = `800 ${wValSize}px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(wValStr, 43, 110);
+
+      // 2b. CENTER CARD: AVG HR (x=85..161, center=123)
+      const hrStyle = getStatusStyle(live.hrTargetStatus);
+      roundRectPath(ctx, 85, 73, 76, 60, 7);
+      ctx.fillStyle = hrStyle.bg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = hrStyle.border;
+      ctx.stroke();
+
+      ctx.fillStyle = hrStyle.muted;
+      ctx.font = `700 8.5px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('AVG HR', 91, 79);
+
+      if (hasData) {
+        const z = getHrZone(live.avgHR, state.hrZones);
+        const hrBadge = hrStyle.glyph ? `${hrStyle.glyph} Z${z}` : `Z${z}`;
+        ctx.fillStyle = hrStyle.ink;
+        ctx.font = `800 8.5px ${SANS}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(hrBadge, 155, 79);
+      }
+
+      const hrValStr = hasData ? String(live.avgHR) : '--';
+      const hrValSize = fitText(ctx, hrValStr, 66, '800', 27, 20, SANS);
+      ctx.fillStyle = hrStyle.ink;
+      ctx.font = `800 ${hrValSize}px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hrValStr, 123, 110);
+
+      // 2c. RIGHT CARD: AVG RPM (x=165..241, center=203)
+      const cadStyle = getStatusStyle(live.cadenceTargetStatus);
+      roundRectPath(ctx, 165, 73, 76, 60, 7);
+      ctx.fillStyle = cadStyle.bg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = cadStyle.border;
+      ctx.stroke();
+
+      ctx.fillStyle = cadStyle.muted;
+      ctx.font = `700 8.5px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('AVG RPM', 171, 79);
+
+      if (cadStyle.glyph) {
+        ctx.fillStyle = cadStyle.ink;
+        ctx.font = `800 9.5px ${SANS}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(cadStyle.glyph, 235, 79);
+      }
+
+      const cadValStr = hasData ? String(live.avgRPM) : '--';
+      const cadValSize = fitText(ctx, cadValStr, 66, '800', 27, 20, SANS);
+      ctx.fillStyle = cadStyle.ink;
+      ctx.font = `800 ${cadValSize}px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cadValStr, 203, 110);
+
+      // 4. BOTTOM CARD: SMART BLOCK TRACKER (x=5..241, y=139..317, 236x178, r=7 — 6px gap above card)
+      roundRectPath(ctx, 5, 139, 236, 178, 7);
+      ctx.fillStyle = pal.cardBg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = pal.border;
+      ctx.stroke();
+
+      // Block Title Bar (y=142..159)
+      ctx.fillStyle = pal.ink;
+      const hLeftSize = fitText(ctx, disp.headerLeft, 118, '700', 11.5, 9.5, SANS);
+      ctx.font = `700 ${hLeftSize}px ${SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(disp.headerLeft, 13, 151);
+      const leftHdrWidth = ctx.measureText(disp.headerLeft).width;
+
+      const canScroll = disp.rows.length > 6;
+      const rightHdr = disp.headerRight
+        ? (canScroll ? `${disp.headerRight} ▲▼` : disp.headerRight)
+        : (canScroll ? '▲▼' : '');
+      if (rightHdr) {
+        const maxRightHdrW = Math.max(70, 220 - leftHdrWidth - 8);
+        const hRightSize = fitText(ctx, rightHdr, maxRightHdrW, '600', 9.5, 7.5, SANS);
+        ctx.fillStyle = pal.muted;
+        ctx.font = `600 ${hRightSize}px ${SANS}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(rightHdr, 233, 151);
+      }
+
+      // Header hairline divider
+      ctx.beginPath();
+      ctx.moveTo(11, 161);
+      ctx.lineTo(235, 161);
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = pal.hairline;
+      ctx.stroke();
+
+      // Centered Column Header Row aligned with balanced 192px table (x=29..221 -> centers 61, 125, 189)
+      ctx.fillStyle = pal.muted;
+      ctx.font = `600 8px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('W', 61, 171);
+      ctx.fillText('HR', 125, 171);
+      ctx.fillText('RPM', 189, 171);
+
+      // Rows container (y=182..308 -> max 6 rows, 18.5px pill + 3px gap = 21.5px pitch, balanced 20px right pad)
+      const rows = disp.rows;
+      if (rows.length === 0) {
+        ctx.fillStyle = pal.muted;
+        ctx.font = `600 11px ${SANS}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(disp.emptyText || 'No completed rows', 125, 246);
+        return;
+      }
+
+      const maxOff = Math.max(0, rows.length - 6);
+      const offset = Math.max(0, Math.min(maxOff, state.machine.scrollOffset));
+      const slice = rows.slice(offset, offset + 6);
+
+      slice.forEach((row, i) => {
+        const y = 182 + i * 21.5;
+
+        // Left progressive row number (1, 2, 3, ...)
+        ctx.fillStyle = pal.muted;
+        ctx.font = `700 10.5px ${SANS}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(row.index), 24, y + 9.25);
+
+        // 3-column uniform pill (x=29..221, width=192, height=18.5, radius=4 -> 20px right padding)
+        roundRectPath(ctx, 29, y, 192, 18.5, 4);
+        ctx.fillStyle = pal.cardBg;
+        ctx.fill();
+        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = pal.border;
+        ctx.stroke();
+
+        // Two internal vertical dividers (x=93 and x=157)
+        ctx.beginPath();
+        ctx.moveTo(93, y + 3);
+        ctx.lineTo(93, y + 15.5);
+        ctx.moveTo(157, y + 3);
+        ctx.lineTo(157, y + 15.5);
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = pal.hairline;
+        ctx.stroke();
+
+        // Values: Avg W | Avg HR | Avg RPM
+        ctx.fillStyle = pal.ink;
+        ctx.font = `700 12.5px ${SANS}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(row.avgW), 61, y + 9.75);
+        ctx.fillText(String(row.avgHR), 125, y + 9.75);
+        ctx.fillText(String(row.avgRPM), 189, y + 9.75);
+      });
+    }
+
+    function syncThemeButtons() {
+      const d = document.getElementById('themeDayBtn');
+      const n = document.getElementById('themeNightBtn');
+      d.className = state.theme === 'day'
+        ? 'px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer';
+      n.className = state.theme === 'night'
+        ? 'px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer';
+    }
+
+    function syncZoomButtons() {
+      const b1 = document.getElementById('zoom1xBtn');
+      const b2 = document.getElementById('zoom135Btn');
+      b1.className = state.zoom === 1
+        ? 'px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer';
+      b2.className = state.zoom === 1.35
+        ? 'px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer';
+    }
+
+    function syncModeButtons() {
+      const aBtn = document.getElementById('modeAutoBtn');
+      const mBtn = document.getElementById('modeManualBtn');
+      const aPanel = document.getElementById('autoControls');
+      const mPanel = document.getElementById('manualControls');
+      const isAuto = state.simMode === 'auto';
+      aBtn.className = isAuto
+        ? 'px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer';
+      mBtn.className = !isAuto
+        ? 'px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded border border-[var(--border)] font-medium cursor-pointer';
+      aPanel.classList.toggle('hidden', !isAuto);
+      mPanel.classList.toggle('hidden', isAuto);
+
+      document.querySelectorAll('.bias-btn').forEach((btn) => {
+        const active = btn.dataset.bias === state.bias;
+        btn.className = active
+          ? 'bias-btn px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+          : 'bias-btn px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer';
+      });
+    }
+
+    // Event bindings
+    document.getElementById('themeDayBtn').addEventListener('click', () => { state.theme = 'day'; syncThemeButtons(); draw(); });
+    document.getElementById('themeNightBtn').addEventListener('click', () => { state.theme = 'night'; syncThemeButtons(); draw(); });
+    document.getElementById('zoom1xBtn').addEventListener('click', () => { state.zoom = 1; syncZoomButtons(); draw(); });
+    document.getElementById('zoom135Btn').addEventListener('click', () => { state.zoom = 1.35; syncZoomButtons(); draw(); });
+
+    document.getElementById('scrollUpBtn').addEventListener('click', () => { state.machine.scrollBy(-2); draw(); });
+    document.getElementById('scrollDownBtn').addEventListener('click', () => { state.machine.scrollBy(2); draw(); });
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const ly = ((e.clientY - rect.top) / rect.height) * 322;
+      if (ly >= 139) {
+        state.machine.scrollBy(ly < 235 ? -2 : 2);
+        draw();
+      }
+    });
+
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      if (state.playing) stopPlayback();
+      else startPlayback();
+    });
+    document.getElementById('lapBtn').addEventListener('click', () => {
+      state.machine.onWorkoutStepComplete();
+      draw();
+      updateStatusUI();
+    });
+    document.getElementById('resetBtn').addEventListener('click', resetSimulation);
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setSpeed(parseInt(btn.dataset.speed, 10)));
+    });
+
+    document.getElementById('modeAutoBtn').addEventListener('click', () => { state.simMode = 'auto'; syncModeButtons(); });
+    document.getElementById('modeManualBtn').addEventListener('click', () => { state.simMode = 'manual'; syncModeButtons(); });
+
+    document.querySelectorAll('.bias-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.bias = btn.dataset.bias;
+        syncModeButtons();
+        // Re-evaluate current view immediately if paused with data
+        if (state.machine && state.machine.adapter.getCurrentWorkoutStep()) {
+          const curCursor = state.machine.adapter.cursor;
+          const elapsed = Math.max(1, state.machine.adapter.stepElapsed);
+          jumpToStepIndex(curCursor, elapsed);
+        }
+      });
+    });
+
+    ['manualPower', 'manualHr', 'manualRpm'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('manualPowerVal').textContent = document.getElementById('manualPower').value + ' W';
+        document.getElementById('manualHrVal').textContent = document.getElementById('manualHr').value + ' bpm';
+        document.getElementById('manualRpmVal').textContent = document.getElementById('manualRpm').value + ' rpm';
+      });
+    });
+
+    document.getElementById('ftpInput').addEventListener('change', (e) => {
+      const val = parseInt(e.target.value, 10);
+      if (val >= 100 && val <= 550) {
+        state.ftp = val;
+        loadWorkout(document.getElementById('workoutInput').value);
+      }
+    });
+
+    document.getElementById('hrZonesInput').addEventListener('change', () => {
+      parseHrZonesInput();
+      if (state.machine) state.machine.hrZones = state.hrZones;
+      draw();
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', (e) => {
+      const txt = PRESETS[e.target.value] || PRESETS.preset3030;
+      document.getElementById('workoutInput').value = txt;
+      loadWorkout(txt);
+    });
+
+    document.getElementById('applyWorkoutBtn').addEventListener('click', () => {
+      loadWorkout(document.getElementById('workoutInput').value);
+    });
+
+    window.addEventListener('themechange', draw);
+
+    // Boot with Preset 1 jumped to Set 1 Rep 3 (2 completed rows -> matches user's sketch!)
+    document.getElementById('workoutInput').value = PRESETS.preset3030;
+    syncThemeButtons();
+    syncZoomButtons();
+    syncModeButtons();
+    setSpeed(15);
+    loadWorkout(PRESETS.preset3030);
+    const rep3Idx = state.parsed.timeline.findIndex((s) => s.kind === 'REPEAT' && s.repIndex === 3 && s.subIndex === 0);
+    if (rep3Idx >= 0) jumpToStepIndex(rep3Idx, 12);
+  })(typeof window !== 'undefined' ? window : globalThis);
+  </script>
+</body>
+</html>

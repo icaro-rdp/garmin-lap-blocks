@@ -1,0 +1,9 @@
+# Connect IQ signing keys and build artifacts
+connectiq/keys/
+connectiq/bin/
+*.prg
+*.iq
+*.mir
+.DS_Store
+*.der
+*.pem
