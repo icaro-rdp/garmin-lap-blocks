@@ -2,6 +2,8 @@
 
 A full-screen Connect IQ data field for structured cycling workouts. It shows how long is left in the current step, whether you are on target, and the averages of every step you have already finished, all on one page.
 
+👉 **[Download on the Garmin Connect IQ Store](https://apps.garmin.com/en-US/apps/69070784-a64e-4c76-aaec-4196b28e56ed)**
+
 <p align="center">
   <img src="docs/screenshots/02-30-30-midset.png" width="300" alt="Lap Blocks during a 10x 30/30 VO2max set">
 </p>
@@ -90,19 +92,23 @@ The bottom card lists only steps you have **finished**. The step you are riding 
   </tr>
 </table>
 
-## Install on your Edge (USB)
+## Installation (Garmin Connect IQ Store)
 
-1. Build: `./scripts/build.sh edge840` (or `edge540`). See [Building](#building) for setup.
-2. Connect the Edge. On a Mac, use [OpenMTP](https://openmtp.ganeshrvel.com/) (`brew install --cask openmtp`) to browse its files.
-3. Copy `connectiq/bin/LapBlocks-edge840.prg` into `GARMIN/Apps/`.
-4. Optional test workouts: copy a file from [`workouts/`](workouts/) into `GARMIN/NewFiles/`.
-5. On the Edge: **Activity Profile → Data Screens → add a screen → 1 field → Connect IQ → Lap Blocks**.
+1. Install **Lap Blocks** from the [Garmin Connect IQ Store](https://apps.garmin.com/en-US/apps/69070784-a64e-4c76-aaec-4196b28e56ed) (or search **Lap Blocks** in the Connect IQ phone app).
+2. Sync your Edge 540 or Edge 840 with Garmin Connect or Garmin Express.
+3. On your Edge, add it to a full-screen page: **Activity Profile → Data Screens → Add New → Data Screen → 1 Field → Connect IQ → Lap Blocks**.
+4. Start any structured workout (from Garmin Connect, Intervals.icu, TrainingPeaks, etc.).
 
-Then start any structured workout. Garmin still runs the workout (alerts, step changes). This screen just shows it more clearly.
+Garmin still runs the workout (alerts, step changes, auto-lap). Lap Blocks just displays it on one screen.
 
-## Building
+---
 
-You need:
+## Building from source & USB sideloading
+
+Only needed if you want to modify the code, run it in the simulator, or sideload `.prg` builds over USB.
+
+### Prerequisites
+
 - The Connect IQ SDK: `brew install --cask connectiq connectiq-sdk-manager`.
 - Java 17: `brew install openjdk@17`.
 - The Edge 540 and Edge 840 device profiles, downloaded from **SdkManager → Devices → API level 6.0**.
@@ -113,12 +119,22 @@ You need:
   openssl pkcs8 -topk8 -inform PEM -outform DER -in developer_key.pem -out developer_key.der -nocrypt
   ```
 
+### Commands
+
 | Command | What it does |
 |---|---|
-| `./scripts/build.sh edge840` | Builds `connectiq/bin/LapBlocks-edge840.prg` |
+| `./scripts/build.sh edge840` | Builds `connectiq/bin/LapBlocks-edge840.prg` (or pass `edge540`) |
 | `./scripts/sim.sh edge840` | Builds and opens it in the Connect IQ simulator |
 | `./scripts/package_iq.sh` | Builds `connectiq/bin/LapBlocks.iq` for the Connect IQ Store |
 | `python3 scripts/generate_fit_workouts.py` | Regenerates the test `.fit` workouts |
+
+### Sideloading a local build via USB
+
+1. Build the `.prg`: `./scripts/build.sh edge840` (or `edge540`).
+2. Connect the Edge. On a Mac, use [OpenMTP](https://openmtp.ganeshrvel.com/) (`brew install --cask openmtp`) to browse its files.
+3. Copy `connectiq/bin/LapBlocks-edge840.prg` (or `-edge540.prg`) into `GARMIN/Apps/`.
+4. Optional test workouts: copy any `.fit` file from [`workouts/`](workouts/) into `GARMIN/NewFiles/`.
+5. On the Edge: **Activity Profile → Data Screens → Add New → Data Screen → 1 Field → Connect IQ → Lap Blocks**.
 
 Store upload steps are in [PUBLISHING.md](PUBLISHING.md).
 
