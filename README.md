@@ -18,7 +18,7 @@ The screen has three parts, top to bottom.
 ### 1. Step timer
 
 - **Top left:** the current step: `WARMUP`, `REP 3/10`, `REST`, `WORK`, `COOLDOWN`. Steps that end when you press Lap show `· OPEN`.
-- **Top right:** the target for this step, for example `324–351W`, `140–155bpm` or `85–95rpm`. If the step notes contain a cadence cue (like `105-115rpm`), it is added after the main target.
+- **Top right:** the target for this step, for example `324–351W`, `140–155bpm` or `85–95rpm`. When a second cadence target is present in the step notes or name (e.g. from Intervals.icu), it is shown alongside the main target (`324–351W · 105-115rpm`).
 - **Big number:** counts **down** on timed steps (`0:30 → 0:00`) and counts **up** on Lap-button steps.
 
 ### 2. Live averages (`AVG W` · `AVG HR` · `AVG RPM`)
@@ -46,6 +46,33 @@ The bottom card lists only steps you have **finished**. The step you are riding 
 - **Outside a repeat set** (warmup, single steady blocks, cooldown), each finished block gets one row under `Blocks (n)`.
 - **Top right of the list:** what comes next, e.g. `Next: 10x 30s/30s` or `Next: Cool 10m`.
 - Up to 6 rows fit at once. Longer lists scroll to the newest rows on their own and show `▲▼`. On the Edge 840 you can tap the top or bottom half of the list to scroll.
+
+## Feature: Dual Targets with Intervals.icu (Power/HR + Cadence)
+
+Garmin's built-in workout screen—and Garmin's Connect IQ API—only supports **one structured target per step** (power, heart rate, *or* cadence). When you write a step with both power and cadence in **Intervals.icu**, the standard Garmin workout page only shows the power target and drops the cadence target.
+
+**Lap Blocks** bridges that gap automatically: it checks each step's notes and name for a cadence range (`105-115rpm` or `105-115 rpm`) or single cadence (`95rpm`, with ±3 rpm tolerance), displays both targets in the header, and color-codes **`AVG W`** (or **`AVG HR`**) and **`AVG RPM`** independently.
+
+### Intervals.icu example
+
+```text
+10x
+- 30s 120-130% 105-115rpm
+- 30s 50-60%
+```
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/02-30-30-midset.png" width="260" alt="Dual Power and Cadence targets in green"><br>
+      <b>Both targets hit.</b> Power (<code>324–351W</code>) and cadence (<code>105-115rpm</code>) both appear in the top bar, and both cards light up green.
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/03-off-target-alerts.png" width="260" alt="Independent power low and cadence high alerts"><br>
+      <b>Independent alerts.</b> Power below target turns blue (▼) while cadence above target turns red (▲) at the same time.
+    </td>
+  </tr>
+</table>
 
 ## Examples
 
@@ -152,9 +179,9 @@ scripts/                     build, simulator, packaging, workout generator
 docs/screenshots/            images used in this README
 ```
 
-## Limitations
+## Notes & Limitations
 
-- Garmin's Connect IQ API only gives one target per step. A second target, such as cadence on a power step, is read from the step name or notes (e.g. `105-115rpm`).
+- Because Garmin only sends one native target per step over Connect IQ, secondary cadence targets rely on the step name or notes containing `rpm` (e.g. `105-115rpm` or `95rpm`), as exported by Intervals.icu.
 - Averages count elapsed timer seconds. While the timer is paused, nothing is added.
 
 ## License
