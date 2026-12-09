@@ -96,6 +96,22 @@ class BlockTrackerEngine {
         _blockRPM = 0;
     }
 
+    private function toInt(v as Object?) as Number? {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof Lang.Number) {
+            return v as Number;
+        }
+        if (v instanceof Lang.Float || v instanceof Lang.Double) {
+            return Math.round(v as Numeric).toNumber();
+        }
+        if (v instanceof Lang.Long) {
+            return (v as Long).toNumber();
+        }
+        return null;
+    }
+
     public function safeGetCurrentStep() as Activity.WorkoutStepInfo? {
         if (Activity has :getCurrentWorkoutStep) {
             return Activity.getCurrentWorkoutStep();
@@ -123,8 +139,9 @@ class BlockTrackerEngine {
         if (!inRepeatBlock) {
             if (curInfo != null && curInfo.step instanceof Activity.WorkoutIntervalStep) {
                 var ivCur = curInfo.step as Activity.WorkoutIntervalStep;
+                var repsCur = toInt(ivCur.repetitionNumber);
                 inRepeatBlock = true;
-                repeatTotal = (ivCur.repetitionNumber > 0) ? ivCur.repetitionNumber : 1;
+                repeatTotal = (repsCur != null && repsCur > 0) ? repsCur : 1;
                 repeatSubCount = (ivCur.restStep != null) ? 2 : 1;
                 completedCycles = 0;
                 currentRep = 1;
@@ -132,7 +149,8 @@ class BlockTrackerEngine {
                 _pendingTotalReps = 0;
             } else if (nextInfo != null && nextInfo.step instanceof Activity.WorkoutIntervalStep) {
                 var ivNext = nextInfo.step as Activity.WorkoutIntervalStep;
-                _pendingTotalReps = (ivNext.repetitionNumber > 0) ? ivNext.repetitionNumber : 1;
+                var repsNext = toInt(ivNext.repetitionNumber);
+                _pendingTotalReps = (repsNext != null && repsNext > 0) ? repsNext : 1;
                 _pendingSubCount = (ivNext.restStep != null) ? 2 : 1;
             }
         }
@@ -219,11 +237,16 @@ class BlockTrackerEngine {
                 subStepPos = 0;
                 resetBlock();
                 _manualScrollPinned = false;
-                _isPostRepeatRest = isRestInfo(curAfter);
+                var isBetweenRepeats = (curAfter != null &&
+                                        !(curAfter.step instanceof Activity.WorkoutIntervalStep) &&
+                                        nextAfter != null &&
+                                        nextAfter.step instanceof Activity.WorkoutIntervalStep);
+                _isPostRepeatRest = isRestInfo(curAfter) || isBetweenRepeats;
 
                 if (nextAfter != null && nextAfter.step instanceof Activity.WorkoutIntervalStep) {
                     var ivN = nextAfter.step as Activity.WorkoutIntervalStep;
-                    _pendingTotalReps = (ivN.repetitionNumber > 0) ? ivN.repetitionNumber : 1;
+                    var repsN = toInt(ivN.repetitionNumber);
+                    _pendingTotalReps = (repsN != null && repsN > 0) ? repsN : 1;
                     _pendingSubCount = (ivN.restStep != null) ? 2 : 1;
                 }
             }
@@ -244,7 +267,8 @@ class BlockTrackerEngine {
                 inRepeatBlock = true;
                 if (curAfter != null && curAfter.step instanceof Activity.WorkoutIntervalStep) {
                     var ivC = curAfter.step as Activity.WorkoutIntervalStep;
-                    repeatTotal = (ivC.repetitionNumber > 0) ? ivC.repetitionNumber : ((_pendingTotalReps > 0) ? _pendingTotalReps : 1);
+                    var repsC = toInt(ivC.repetitionNumber);
+                    repeatTotal = (repsC != null && repsC > 0) ? repsC : ((_pendingTotalReps > 0) ? _pendingTotalReps : 1);
                     repeatSubCount = (ivC.restStep != null) ? 2 : 1;
                 } else {
                     repeatTotal = _pendingTotalReps;
@@ -261,7 +285,8 @@ class BlockTrackerEngine {
                 _isPostRepeatRest = false;
                 if (nextAfter != null && nextAfter.step instanceof Activity.WorkoutIntervalStep) {
                     var ivNext2 = nextAfter.step as Activity.WorkoutIntervalStep;
-                    _pendingTotalReps = (ivNext2.repetitionNumber > 0) ? ivNext2.repetitionNumber : 1;
+                    var repsNext2 = toInt(ivNext2.repetitionNumber);
+                    _pendingTotalReps = (repsNext2 != null && repsNext2 > 0) ? repsNext2 : 1;
                     _pendingSubCount = (ivNext2.restStep != null) ? 2 : 1;
                 }
             }
@@ -358,15 +383,22 @@ class BlockTrackerEngine {
         if (nextInfo == null) {
             return "";
         }
-        var st = nextInfo.step;
+        var st = nextInfo.step as Object?;
+        if (st == null) {
+            return "";
+        }
         if (st instanceof Activity.WorkoutIntervalStep) {
             var iv = st as Activity.WorkoutIntervalStep;
-            var reps = iv.repetitionNumber.toString() + "x";
+            var repsInt = toInt(iv.repetitionNumber);
+            var reps = ((repsInt != null && repsInt > 0) ? repsInt : 1).toString() + "x";
             var aDur = formatShortDuration(iv.activeStep);
             if (iv.restStep != null) {
-                return "Next: " + reps + " " + aDur + "/" + formatShortDuration(iv.restStep as Activity.WorkoutStep);
+                return "Next: " + reps + " " + aDur + "/" + formatShortDuration(iv.restStep);
             }
             return "Next: " + reps + " " + aDur;
+        }
+        if (!(st instanceof Activity.WorkoutStep)) {
+            return "";
         }
         var ws = st as Activity.WorkoutStep;
         var dur = formatShortDuration(ws);
@@ -378,12 +410,18 @@ class BlockTrackerEngine {
         return "Next: " + dur;
     }
 
-    private function formatShortDuration(ws as Activity.WorkoutStep) as String {
+    private function formatShortDuration(ws as Activity.WorkoutStep?) as String {
+        if (ws == null) {
+            return "Step";
+        }
         if (ws.durationType == Activity.WORKOUT_STEP_DURATION_OPEN) {
             return "Open";
         }
         if (ws.durationType == Activity.WORKOUT_STEP_DURATION_TIME) {
-            var s = ws.durationValue;
+            var s = toInt(ws.durationValue);
+            if (s == null || s < 0) {
+                return "Step";
+            }
             if (s < 60) {
                 return s.toString() + "s";
             }
@@ -413,8 +451,11 @@ class BlockTrackerEngine {
             var ws = extractActiveWorkoutStep(curInfo);
             var isOpen = (ws != null && ws.durationType == Activity.WORKOUT_STEP_DURATION_OPEN);
 
-            if (ws != null && ws.durationType == Activity.WORKOUT_STEP_DURATION_TIME && ws.durationValue > 0) {
-                var rem = ws.durationValue - stepSec;
+            var durSec = (ws != null && ws.durationType == Activity.WORKOUT_STEP_DURATION_TIME)
+                ? toInt(ws.durationValue)
+                : null;
+            if (durSec != null && durSec > 0) {
+                var rem = durSec - stepSec;
                 if (rem < 0) { rem = 0; }
                 timerStr = formatClock(rem);
             } else {
@@ -525,7 +566,7 @@ class BlockTrackerEngine {
     }
 
     private function extractActiveWorkoutStep(info as Activity.WorkoutStepInfo) as Activity.WorkoutStep? {
-        var st = info.step;
+        var st = info.step as Object?;
         if (st instanceof Activity.WorkoutIntervalStep) {
             var iv = st as Activity.WorkoutIntervalStep;
             if ((subStepPos == 1 || isRestInfo(info)) && iv.restStep != null) {
@@ -533,7 +574,10 @@ class BlockTrackerEngine {
             }
             return iv.activeStep;
         }
-        return st as Activity.WorkoutStep;
+        if (st instanceof Activity.WorkoutStep) {
+            return st as Activity.WorkoutStep;
+        }
+        return null;
     }
 
     private function intensityLabel(intensity as Activity.WorkoutIntensity) as String {
@@ -553,10 +597,15 @@ class BlockTrackerEngine {
             return res;
         }
         var t = ws.targetType;
-        var low = ws.targetValueLow;
-        var high = ws.targetValueHigh;
-        if (low == null || high == null) {
+        var low = toInt(ws.targetValueLow);
+        var high = toInt(ws.targetValueHigh);
+        if (low == null || high == null || low < 0 || high < 0) {
             return res;
+        }
+        if (low > high) {
+            var tmp = low;
+            low = high;
+            high = tmp;
         }
 
         if (t == Activity.WORKOUT_STEP_TARGET_POWER ||
@@ -622,6 +671,9 @@ class BlockTrackerEngine {
         // n1 is the number before the hyphen (if any), n2 the number right before "rpm".
         var chars = lower.toCharArray();
         var pos = rpmIdx - 1;
+        if (pos >= chars.size()) {
+            pos = chars.size() - 1;
+        }
         while (pos >= 0 && chars[pos] == ' ') {
             pos -= 1;
         }
@@ -678,7 +730,8 @@ class BlockTrackerEngine {
     }
 
     public function formatClock(totalSeconds as Number) as String {
-        var s = (totalSeconds > 0) ? totalSeconds : 0;
+        var sInt = toInt(totalSeconds);
+        var s = (sInt != null && sInt > 0) ? sInt : 0;
         var h = s / 3600;
         var m = (s % 3600) / 60;
         var sec = s % 60;
